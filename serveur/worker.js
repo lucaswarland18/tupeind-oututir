@@ -53,6 +53,12 @@ export default {
     }
     return json({ erreur: "inconnu" }, 404);
   },
+
+  // Appelé chaque minute par le Cron Trigger réglé chez Cloudflare.
+  async scheduled(evenement, env) {
+    await fermerLesVieilles(env);
+    await faireLeMenage(env);
+  },
 };
 
 // ----- Côté visiteurs -----
@@ -66,10 +72,7 @@ async function creerDemande(requete, env) {
   if (pause?.valeur === "oui") return [{ erreur: "pause" }, 503];
 
   const maintenant = Date.now();
-  // Ménage : on ne garde rien plus de 24 heures.
-  const hier = maintenant - 24 * 60 * MINUTE;
-  await env.DB.prepare("DELETE FROM reponses WHERE demande IN (SELECT id FROM demandes WHERE creee < ?)").bind(hier).run();
-  await env.DB.prepare("DELETE FROM demandes WHERE creee < ?").bind(hier).run();
+  await faireLeMenage(env);
 
   const recentes = await env.DB.prepare("SELECT COUNT(*) AS n FROM demandes WHERE creee > ?").bind(maintenant - DELAI).first();
   if (recentes.n >= MAX_DEMANDES) return [{ erreur: "trop" }, 429];
@@ -97,7 +100,8 @@ async function lireDemande(requete, env) {
   if (!demande) return [{ erreur: "inconnu" }, 404];
   // Le site ne reçoit que les pseudos choisis avec /pseudo, jamais les prénoms Telegram.
   const arrivent = (await lireReponses(env, demande.id)).filter((r) => r.choix === "oui");
-  return [{ etat: demande.etat, nombre: arrivent.length, pseudos: arrivent.map((r) => r.pseudo).filter(Boolean) }];
+  const etat = demande.etat === "terminee" ? "acceptee" : demande.etat; // pour le visiteur, c'est pareil
+  return [{ etat, nombre: arrivent.length, pseudos: arrivent.map((r) => r.pseudo).filter(Boolean) }];
 }
 
 // Pour les textes libres (nom du visiteur, pseudos) : on ne garde que lettres, chiffres, espaces, tirets et
@@ -160,8 +164,8 @@ async function traiterBouton(clic, env) {
 
   if (!demande) return bulle("Trop tard, cette demande est close.");
   if (estClose(demande)) {
-    // On en profite pour retirer les boutons, devenus inutiles.
-    return Promise.all([bulle("Trop tard, cette demande est close."), actualiserMessage(env, id)]);
+    // On en profite pour retirer les boutons, si le réveil automatique ne l'a pas encore fait.
+    return Promise.all([bulle("Trop tard, cette demande est close."), terminer(env, id)]);
   }
 
   // Une seule réponse par personne : appuyer sur l'autre bouton la remplace.
@@ -178,7 +182,7 @@ async function traiterBouton(clic, env) {
       WHEN EXISTS (SELECT 1 FROM reponses WHERE demande = ?1 AND choix = 'oui') THEN 'acceptee'
       WHEN (SELECT COUNT(*) FROM reponses WHERE demande = ?1) >= ?2 THEN 'refusee'
       ELSE 'attente' END
-    WHERE id = ?1 AND etat <> 'refusee'`).bind(id, membres).run();
+    WHERE id = ?1 AND etat IN ('attente', 'acceptee')`).bind(id, membres).run();
   // Heure du premier « J'arrive », gardée si elle existe déjà, effacée si tout le monde se désiste.
   await env.DB.prepare("UPDATE demandes SET acceptee = CASE WHEN etat = 'acceptee' THEN COALESCE(acceptee, ?) END WHERE id = ?")
     .bind(Date.now(), id).run();
@@ -222,9 +226,36 @@ async function chercher(env, id) {
   return lire();
 }
 
-// Une demande est close si elle est refusée, ou 5 minutes après le premier « J'arrive ».
+// Les états d'une demande :
+//   attente -> acceptee -> terminee (5 minutes après le premier « J'arrive »)
+//   attente -> refusee  (refus unanime, ou personne en 10 minutes)
 function estClose({ etat, acceptee }) {
-  return etat === "refusee" || (etat === "acceptee" && Date.now() - acceptee > FENETRE);
+  return etat === "refusee" || etat === "terminee" || (etat === "acceptee" && Date.now() - acceptee > FENETRE);
+}
+
+async function terminer(env, id) {
+  await env.DB.prepare("UPDATE demandes SET etat = 'terminee' WHERE id = ? AND etat = 'acceptee'").bind(id).run();
+  await actualiserMessage(env, id);
+}
+
+// Ferme les demandes dont le délai est passé, ce qui retire leurs boutons.
+// 5 par minute au maximum, pour rester sous les limites de l'offre gratuite.
+async function fermerLesVieilles(env) {
+  const maintenant = Date.now();
+  const { results } = await env.DB.prepare(`SELECT id, etat FROM demandes
+    WHERE (etat = 'attente' AND creee < ?1) OR (etat = 'acceptee' AND acceptee < ?2)
+    ORDER BY creee LIMIT 5`).bind(maintenant - DELAI, maintenant - FENETRE).all();
+  for (const { id, etat } of results) {
+    if (etat === "acceptee") await terminer(env, id);
+    else await chercher(env, id); // chercher() refuse les demandes restées sans réponse
+  }
+}
+
+// On ne garde rien plus de 24 heures.
+async function faireLeMenage(env) {
+  const hier = Date.now() - 24 * 60 * MINUTE;
+  await env.DB.prepare("DELETE FROM reponses WHERE demande IN (SELECT id FROM demandes WHERE creee < ?)").bind(hier).run();
+  await env.DB.prepare("DELETE FROM demandes WHERE creee < ?").bind(hier).run();
 }
 
 // LEFT JOIN : on complète chaque réponse avec le pseudo du membre, s'il en a choisi un.
@@ -249,6 +280,7 @@ function texteDemande({ lieu, besoin, nom, etat }, reponses) {
   if (oui.length) lignes.push(`✅ Arrivent (${oui.length}) : ${oui.join(", ")}`);
   if (non.length) lignes.push(`❌ Refusent (${non.length}) : ${non.join(", ")}`);
   if (etat === "refusee") lignes.push("🚫 Demande close, personne n'y va.");
+  if (etat === "terminee") lignes.push("🔒 Demande close.");
   return lignes.join("\n");
 }
 

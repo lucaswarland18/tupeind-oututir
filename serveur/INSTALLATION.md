@@ -18,6 +18,8 @@
    - `ORIGINES` : `https://COMPTE.github.io,http://localhost:8000`
    - `CHAT_ID` : à remplir à l'étape 3
 
+5. Dans les réglages, ajouter un **Cron Trigger** `* * * * *` : chaque minute, il retire les boutons des demandes closes.
+
 ## 3. Relier les deux
 1. Ouvrir cette adresse dans le navigateur, avec les vraies valeurs :
    `https://api.telegram.org/botTELEGRAM_TOKEN/setWebhook?url=https://ADRESSE_DU_WORKER/telegram&secret_token=SECRET`
