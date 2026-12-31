@@ -12,7 +12,7 @@
 const LIEUX = {
   fraternite: "La Fraternité",
   romettes: "Les Romettes",
-  skotchin: "Le Skotch-In",
+  skotchin: "Le Scotch Inn",
   murat: "Chez Murat",
   chouchou: "Chez Chou-chou",
   cathedrale: "Cathédrale",
