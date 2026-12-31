@@ -166,8 +166,9 @@ gachette.addEventListener("click", () => {
 
 // ----- Partager le devis -----
 
-async function partager(prix, bouton) {
-  const message = `Tupeind-Oututir me demande ${prix}. Et toi, tu peins ou tu tires ?`;
+async function partager({ prix, remarque, verdict }, bouton) {
+  // \n = retour à la ligne, comme en Python.
+  const message = `🎨 Mon devis Tupeind-Oututir : ${prix}.\nVerdict : ${verdict}.\n« ${remarque} »\nEt toi, tu peins ou tu tires ?`;
   // L'adresse n'a de sens qu'une fois le site en ligne, pas depuis un fichier du PC.
   const adresse = location.protocol.startsWith("http") ? location.origin + location.pathname : "";
   try {
@@ -223,17 +224,20 @@ async function afficherDevis(evenement) {
   }
   boutonCalcul.disabled = false;
 
+  // Tirés au sort ici pour que le ticket et le message partagé disent la même chose.
+  const devis = { prix, remarque: auHasard(methode.remarques), verdict: auHasard(TAMPONS) };
+
   const boutonPartage = creer("button", "bouton", "Partager mon devis");
   boutonPartage.type = "button";
-  boutonPartage.addEventListener("click", () => partager(prix, boutonPartage));
+  boutonPartage.addEventListener("click", () => partager(devis, boutonPartage));
 
   // On remplace le chargement par le ticket.
   resultat.replaceChildren(
     creer("h3", "", "Devis Tupeind-Oututir"),
     ...lignes.map((ligne) => creerLigne(ligne.texte, `${ligne.bieres} 🍺`)),
     creerLigne("TOTAL", prix, "ligne total"),
-    creer("p", "remarque", auHasard(methode.remarques)),
-    creer("p", "tampon", auHasard(TAMPONS)),
+    creer("p", "remarque", devis.remarque),
+    creer("p", "tampon", devis.verdict),
     boutonPartage,
   );
   if (methode === METHODES.tire) tirer();
