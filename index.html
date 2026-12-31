@@ -151,11 +151,14 @@
       <h2>Besoin de nous, là, maintenant&nbsp;?</h2>
       <p class="intro">On vient à plusieurs, on repart quand c'est fini.</p>
       <form id="formulaire-intervention">
-        <label for="nom">C'est de la part de qui&nbsp;? (facultatif)</label>
-        <input type="text" id="nom" maxlength="20" placeholder="Prénom ou surnom" autocomplete="off">
+        <label for="nom">C'est de la part de qui&nbsp;?</label>
+        <!-- required = obligatoire : le navigateur bloque l'envoi si c'est vide.
+             pattern : au moins un caractère qui n'est pas une espace. -->
+        <input type="text" id="nom" maxlength="20" placeholder="Prénom ou surnom" autocomplete="off" required pattern=".*\S.*" title="Écrivez un prénom ou un surnom">
 
         <label for="lieu">Où êtes-vous&nbsp;?</label>
-        <select id="lieu">
+        <select id="lieu" required>
+          <option value="" disabled selected>Choisissez un lieu</option>
           <option value="fraternite">La Fraternité</option>
           <option value="romettes">Les Romettes</option>
           <option value="scotchinn">Le Scotch Inn</option>
@@ -166,7 +169,8 @@
         </select>
 
         <label for="besoin">C'est pour quoi&nbsp;?</label>
-        <select id="besoin">
+        <select id="besoin" required>
+          <option value="" disabled selected>Choisissez un besoin</option>
           <option value="retouche">Une petite retouche</option>
           <option value="couche">Une deuxième couche</option>
           <option value="avis">Un avis d'expert sur un mur</option>

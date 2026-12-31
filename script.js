@@ -361,6 +361,8 @@ formulaireIntervention.addEventListener("submit", async (evenement) => {
       debut: Date.now(),
     };
     if (SERVEUR) sessionStorage.setItem("demande", JSON.stringify(demande));
+    // Demande bien partie : on vide le formulaire. Il faudra tout remplir pour recommencer.
+    formulaireIntervention.reset();
     await suivreDemande(demande);
   } catch (erreur) {
     afficherReponse("", ERREURS[erreur.message] || ERREURS.panne);
