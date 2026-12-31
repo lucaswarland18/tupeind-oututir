@@ -16,7 +16,7 @@ const INSTAGRAM = "";
 // Mettre false pour retirer complètement « Faites-nous venir » du site.
 const INTERVENTIONS = true;
 // Adresse du serveur Cloudflare, sans / à la fin. Vide = mode démo, rien n'est envoyé.
-const SERVEUR = "";
+const SERVEUR = "https://peintres.lucaswarland18.workers.dev";
 
 // ----- Les données : c'est ici qu'on ajoute des blagues -----
 // Les clés (salon, toilettes...) correspondent aux « value » dans index.html.
