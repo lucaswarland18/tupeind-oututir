@@ -31,5 +31,6 @@
 3. Envoyer une demande et y répondre depuis Telegram.
 
 ## Le jour même
+- `/pseudo Rouleau` choisit le pseudo affiché sur le site, `/pseudo off` l'efface.
 - `/pause` coupe les demandes, `/reprise` les rouvre.
 - Si personne n'utilise Telegram : `INTERVENTIONS = false` dans `script.js` retire la section du site.

@@ -290,7 +290,7 @@ async function envoyerDemande(nom, lieu, besoin) {
 // Demande au serveur où en est l'équipe. Renvoie null si le réseau est coupé un instant.
 async function lireDecision(id) {
   await attendre(SERVEUR ? 5000 : 3000);
-  if (!SERVEUR) return { etat: Math.random() < 0.6 ? "acceptee" : "refusee", nombre: 2 };
+  if (!SERVEUR) return { etat: Math.random() < 0.6 ? "acceptee" : "refusee", nombre: 3, pseudos: ["Rouleau", "Pinceau"] };
   try {
     const donnees = await (await fetch(`${SERVEUR}/demande?id=${id}`)).json();
     if (donnees.erreur === "inconnu") return { etat: "refusee" };
@@ -303,13 +303,22 @@ async function lireDecision(id) {
 const ATTENTE = "On réveille l'équipe... Elle a dix minutes pour répondre, gardez cette page ouverte.";
 let demandeSuivie = null; // le numéro de la demande affichée à l'écran
 
+// ["Rouleau", "Pinceau"] et 3 peintres donnent « Rouleau, Pinceau et 1 peintre mystère ».
+function listerEquipe(nombre, pseudos) {
+  const noms = [...pseudos];
+  const mysteres = nombre - pseudos.length;
+  if (mysteres > 0) noms.push(`${mysteres} peintre${mysteres > 1 ? "s" : ""} mystère`);
+  const dernier = noms.pop();
+  return noms.length ? `${noms.join(", ")} et ${dernier}` : dernier;
+}
+
 // Suit une demande et met l'écran à jour quand un peintre de plus arrive.
 // sessionStorage garde la demande dans l'onglet : si la page se recharge, le visiteur
 // retrouve sa réponse. Tout s'efface à la fermeture de l'onglet.
 async function suivreDemande({ id, lieu, debut }) {
   const bouton = formulaireIntervention.querySelector("button");
   const phrase = auHasard(ACCEPTES) + lieu + ".";
-  const fin = debut + 11 * 60 * 1000; // le serveur tranche à 10 minutes, on garde une marge
+  let fin = debut + 11 * 60 * 1000; // le serveur tranche à 10 minutes, on garde une marge
   let affiche = "attente";
   demandeSuivie = id;
   bouton.disabled = true;
@@ -321,13 +330,14 @@ async function suivreDemande({ id, lieu, debut }) {
     if (!decision) continue;
 
     // On ne touche à l'écran que si quelque chose a changé.
-    const nouveau = decision.etat === "acceptee" ? `acceptee ${decision.nombre}` : decision.etat;
+    const nouveau = decision.etat === "acceptee" ? `acceptee ${decision.nombre} ${decision.pseudos}` : decision.etat;
     if (nouveau === affiche) continue;
+    // Au premier « J'arrive », les autres peintres ont encore 5 minutes pour se joindre.
+    if (affiche === "attente" && decision.etat === "acceptee") fin = Date.now() + 5.5 * 60 * 1000;
     affiche = nouveau;
     bouton.disabled = decision.etat === "attente";
     if (decision.etat === "acceptee") {
-      const n = decision.nombre;
-      const equipe = n ? ` ${n} peintre${n > 1 ? "s" : ""} en route pour l'instant.` : "";
+      const equipe = decision.nombre ? ` En route : ${listerEquipe(decision.nombre, decision.pseudos || [])}.` : "";
       afficherReponse("ON ARRIVE", phrase + equipe);
     } else if (decision.etat === "attente") {
       afficherReponse("", "Fausse alerte, il s'est rassis. On cherche quelqu'un d'autre...");

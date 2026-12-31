@@ -27,8 +27,8 @@ const BESOINS = {
 
 const MINUTE = 60 * 1000;
 const DELAI = 10 * MINUTE;   // sans « J'arrive » après ce délai, la demande est refusée
-const FENETRE = 30 * MINUTE; // une fois acceptée, les autres peuvent encore répondre jusque-là
-const MAX_DEMANDES = 8;      // maximum de demandes par tranche de 10 minutes, tous visiteurs confondus
+const FENETRE = 5 * MINUTE;  // après le premier « J'arrive », les autres ont ce délai pour répondre
+const MAX_DEMANDES = 30;     // maximum de demandes par tranche de 10 minutes, tous visiteurs confondus
 
 // ----- Point d'entrée : appelé à chaque requête reçue -----
 export default {
@@ -95,12 +95,12 @@ async function creerDemande(requete, env) {
 async function lireDemande(requete, env) {
   const demande = await chercher(env, new URL(requete.url).searchParams.get("id") || "");
   if (!demande) return [{ erreur: "inconnu" }, 404];
-  // Le site reçoit le nombre de peintres en route, jamais leurs prénoms.
-  const reponses = await lireReponses(env, demande.id);
-  return [{ etat: demande.etat, nombre: reponses.filter((r) => r.choix === "oui").length }];
+  // Le site ne reçoit que les pseudos choisis avec /pseudo, jamais les prénoms Telegram.
+  const arrivent = (await lireReponses(env, demande.id)).filter((r) => r.choix === "oui");
+  return [{ etat: demande.etat, nombre: arrivent.length, pseudos: arrivent.map((r) => r.pseudo).filter(Boolean) }];
 }
 
-// Seul texte libre du site : on ne garde que lettres, chiffres, espaces, tirets et
+// Pour les textes libres (nom du visiteur, pseudos) : on ne garde que lettres, chiffres, espaces, tirets et
 // apostrophes, 20 caractères au maximum. Donc pas de lien ni de @mention dans le groupe.
 function nettoyerNom(nom) {
   if (typeof nom !== "string") return "";
@@ -137,6 +137,18 @@ async function traiterCommande(message, env) {
     await env.DB.prepare("INSERT OR REPLACE INTO reglages (cle, valeur) VALUES ('pause', ?)").bind(pause).run();
     return repondre(pause === "oui" ? "⏸️ Demandes coupées. /reprise pour rouvrir." : "▶️ Les demandes sont rouvertes.");
   }
+
+  if (commande === "/pseudo") {
+    // Ce qui suit la commande : « /pseudo Rouleau » donne « Rouleau ».
+    const pseudo = nettoyerNom(message.text.replace(/^\S+/, ""));
+    if (!pseudo) return repondre("Exemple : /pseudo Rouleau\nIl sera visible sur le site quand tu réponds « J'arrive ». Pour l'enlever : /pseudo off");
+    if (pseudo.toLowerCase() === "off") {
+      await env.DB.prepare("DELETE FROM membres WHERE id = ?").bind(message.from.id).run();
+      return repondre("Pseudo effacé. Le site affichera « peintre mystère ».");
+    }
+    await env.DB.prepare("INSERT OR REPLACE INTO membres (id, pseudo) VALUES (?, ?)").bind(message.from.id, pseudo).run();
+    return repondre(`🎨 C'est noté, ${pseudo}. Ce pseudo sera visible sur le site.`);
+  }
 }
 
 async function traiterBouton(clic, env) {
@@ -146,8 +158,11 @@ async function traiterBouton(clic, env) {
   // La petite bulle affichée à la personne qui vient de toucher le bouton.
   const bulle = (text) => telegram(env, "answerCallbackQuery", { callback_query_id: clic.id, text });
 
-  const trop_vieux = !demande || Date.now() - demande.creee > FENETRE;
-  if (trop_vieux || demande.etat === "refusee") return bulle("Trop tard, cette demande est close.");
+  if (!demande) return bulle("Trop tard, cette demande est close.");
+  if (estClose(demande)) {
+    // On en profite pour retirer les boutons, devenus inutiles.
+    return Promise.all([bulle("Trop tard, cette demande est close."), actualiserMessage(env, id)]);
+  }
 
   // Une seule réponse par personne : appuyer sur l'autre bouton la remplace.
   await env.DB.prepare("INSERT OR REPLACE INTO reponses (demande, membre, prenom, choix) VALUES (?, ?, ?, ?)")
@@ -164,6 +179,9 @@ async function traiterBouton(clic, env) {
       WHEN (SELECT COUNT(*) FROM reponses WHERE demande = ?1) >= ?2 THEN 'refusee'
       ELSE 'attente' END
     WHERE id = ?1 AND etat <> 'refusee'`).bind(id, membres).run();
+  // Heure du premier « J'arrive », gardée si elle existe déjà, effacée si tout le monde se désiste.
+  await env.DB.prepare("UPDATE demandes SET acceptee = CASE WHEN etat = 'acceptee' THEN COALESCE(acceptee, ?) END WHERE id = ?")
+    .bind(Date.now(), id).run();
 
   await Promise.all([
     bulle(choix === "oui" ? "C'est noté, en route !" : "Refus enregistré."),
@@ -183,8 +201,8 @@ async function actualiserMessage(env, id) {
       chat_id: env.CHAT_ID,
       message_id: demande.message,
       text: texte,
-      // Une demande refusée est close : sans reply_markup, les boutons disparaissent.
-      ...(demande.etat === "refusee" ? {} : { reply_markup: boutons(id) }),
+      // Si la demande est close, on n'envoie pas de reply_markup : les boutons disparaissent.
+      ...(estClose(demande) ? {} : { reply_markup: boutons(id) }),
     });
     affiche = texte;
   }
@@ -204,13 +222,21 @@ async function chercher(env, id) {
   return lire();
 }
 
+// Une demande est close si elle est refusée, ou 5 minutes après le premier « J'arrive ».
+function estClose({ etat, acceptee }) {
+  return etat === "refusee" || (etat === "acceptee" && Date.now() - acceptee > FENETRE);
+}
+
+// LEFT JOIN : on complète chaque réponse avec le pseudo du membre, s'il en a choisi un.
 async function lireReponses(env, id) {
-  const { results } = await env.DB.prepare("SELECT prenom, choix FROM reponses WHERE demande = ? ORDER BY rowid").bind(id).all();
+  const { results } = await env.DB.prepare(`SELECT r.prenom, r.choix, m.pseudo
+    FROM reponses r LEFT JOIN membres m ON m.id = r.membre
+    WHERE r.demande = ? ORDER BY r.rowid`).bind(id).all();
   return results;
 }
 
 function texteDemande({ lieu, besoin, nom, etat }, reponses) {
-  const prenoms = (choix) => reponses.filter((r) => r.choix === choix).map((r) => r.prenom);
+  const prenoms = (choix) => reponses.filter((r) => r.choix === choix).map((r) => r.pseudo || r.prenom);
   const oui = prenoms("oui");
   const non = prenoms("non");
   const lignes = [
