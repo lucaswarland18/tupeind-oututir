@@ -1,0 +1,3 @@
+# Fichiers a ne jamais publier : le PDF contient le nom de son auteur.
+*.pdf
+idees-logo.html

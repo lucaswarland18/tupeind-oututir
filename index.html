@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<!--
+  index.html = le CONTENU et la STRUCTURE de la page.
+  L'apparence est dans style.css, le comportement (le devis) dans script.js.
+
+  Changer le nom de l'entreprise :
+  dans VS Code, Ctrl+Maj+H, remplacer « Tupeind-Oututir » partout.
+  Le logo se modifie à part : chercher « LOGO » plus bas.
+-->
+<html lang="fr-BE">
+<head>
+  <!-- <head> : les réglages. Rien ici n'est affiché dans la page. -->
+  <meta charset="utf-8">
+  <!-- Sans cette ligne, le téléphone afficherait la page en tout petit, comme sur un PC. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tupeind-Oututir SRTL | Peinture en bâtiment</title>
+  <meta name="description" content="Tu peins ou tu tires ? Peinture intérieure, extérieure et accidentelle.">
+  <!-- Demande aux moteurs de recherche de ne pas référencer cette fausse entreprise. -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1a1a1a">
+  <!-- Icône de l'onglet. -->
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <!-- defer = exécuter le script seulement quand toute la page est lue. -->
+  <script src="script.js" defer></script>
+</head>
+
+<body>
+
+  <!-- ===== ACCUEIL ===== -->
+  <header class="accueil" id="accueil">
+    <!-- LOGO : fait sur Canva. Pour en changer, remplacer logo.svg (tout en minuscules).
+         svgView(...) cadre l'image pour cacher les marges vides, sans toucher au fichier. -->
+    <!-- Le logo est dans un <button> : on peut « tirer » en le touchant (voir script.js). -->
+    <button class="gachette" id="gachette" type="button" aria-label="Tirer de la peinture">
+    <img class="logo" src="logo.svg#svgView(viewBox(215,185,1075,1110))" alt="" width="300" height="310">
+    </button>
+    <p class="avertissement" id="message-tir" aria-live="polite">Ne pas toucher la peinture.</p>
+
+    <h1>Tupeind-Oututir <abbr title="Société à Responsabilité Très Limitée">SRTL</abbr></h1>
+    <p class="srtl">Société à Responsabilité Très Limitée</p>
+    <p class="slogan">«&nbsp;Tu peins ou tu tires&nbsp;?&nbsp;»</p>
+    <p class="metier">À l'intérieur, à l'extérieur et dans les coins</p>
+
+    <!-- Un lien vers « #devis » fait défiler jusqu'à l'élément qui porte id="devis". -->
+    <a class="bouton" href="#devis">Mon devis gratuit</a>
+    <a class="bouton bouton-clair" href="#intervention">Faites-nous venir</a>
+
+    <!-- INSTAGRAM : l'adresse du compte se règle en haut de script.js, à un seul endroit. -->
+    <a class="bouton bouton-clair lien-insta">Instagram&nbsp;: peinture fraîche, revenez bientôt</a>
+  </header>
+
+  <main>
+
+    <!-- ===== SERVICES ===== -->
+    <section id="services">
+      <h2>Nos services</h2>
+      <p class="intro">Un savoir-faire transmis de père en fils, puis perdu en route.</p>
+      <ul class="services">
+        <li>
+          <h3>Peinture à l'aveugle</h3>
+          <p>Toutes lumières éteintes, au toucher. Ça évite aussi les questions.</p>
+        </li>
+        <li>
+          <h3>Faux plafonds sincères</h3>
+          <p>Ils simulent, mais avec beaucoup de conviction.</p>
+        </li>
+        <li>
+          <h3>Deuxième couche</h3>
+          <p>Avec plaisir. Laissez-nous juste vingt minutes pour récupérer.</p>
+        </li>
+        <li>
+          <h3>Protection des sols</h3>
+          <p>On bâche toujours avant. Même quand vous dites que ce n'est pas la peine.</p>
+        </li>
+        <li>
+          <h3>Gros rouleaux, petits pinceaux</h3>
+          <p>Ce n'est pas la taille du manche qui compte. On nous le répète souvent, avec beaucoup de gentillesse.</p>
+        </li>
+        <li>
+          <h3>Rebouchage de trous</h3>
+          <p>Petits ou grands, on s'adapte. Et on demande toujours avant.</p>
+        </li>
+        <li>
+          <h3>Finitions à la main</h3>
+          <p>Quand le matériel ne suit plus, on termine à l'ancienne.</p>
+        </li>
+        <li>
+          <h3>Pose-café</h3>
+          <p>Notre prestation la plus aboutie. Disponible de 8 h à 16 h, sans interruption.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- ===== DEVIS =====
+         Chaque « value » correspond à une entrée des listes de script.js. -->
+    <section id="devis" class="fond-noir">
+      <h2>Votre devis en 4 questions</h2>
+      <p class="intro">Estimation immédiate, précise à quelques zéros près.</p>
+
+      <form id="formulaire-devis">
+        <label for="piece">Que faut-il peindre&nbsp;?</label>
+        <select id="piece">
+          <option value="chambre">La chambre (on frappe avant)</option>
+          <option value="salon">Le salon</option>
+          <option value="toilettes">Les toilettes (occupées)</option>
+          <option value="facade">La façade</option>
+          <option value="voisin">Le mur du voisin</option>
+        </select>
+
+        <label for="couleur">Dans quelle couleur&nbsp;?</label>
+        <select id="couleur">
+          <option value="blanc">Blanc cassé (par nous)</option>
+          <option value="beige">Beige belle-mère</option>
+          <option value="gris">Gris ciel de Malmedy</option>
+          <option value="surprise">Ce qu'il reste dans la camionnette</option>
+        </select>
+
+        <label for="urgence">Pour quand&nbsp;?</label>
+        <select id="urgence">
+          <option value="vite">Vite fait, contre le mur</option>
+          <option value="hier">Pour hier</option>
+          <option value="cwarme">Avant la fin du Cwarmê</option>
+          <option value="jamais">Quand vous aurez le temps</option>
+        </select>
+
+        <!-- fieldset + legend : un groupe de choix et sa question.
+             Des boutons radio avec le même « name » : un seul choix possible. -->
+        <fieldset>
+          <legend>Et surtout, vous, vous faites quoi&nbsp;?</legend>
+          <div class="choix">
+            <label><input type="radio" name="methode" value="peins" checked> Je peins</label>
+            <label><input type="radio" name="methode" value="tire"> Je tire</label>
+          </div>
+        </fieldset>
+
+        <button class="bouton" type="submit">Calculer mon devis</button>
+      </form>
+
+      <!-- Vide et caché au départ : c'est script.js qui le remplit.
+           aria-live fait lire le résultat aux personnes qui utilisent un lecteur d'écran. -->
+      <div id="resultat" class="ticket" aria-live="polite" hidden></div>
+
+      <p class="note">Tout se calcule dans votre téléphone. Rien n'est enregistré ni envoyé, surtout pas nous.</p>
+    </section>
+
+    <!-- ===== INTERVENTION =====
+         Le visiteur appelle l'équipe dans un lieu public de Malmedy.
+         Uniquement des listes : personne ne peut écrire de texte libre. -->
+    <section id="intervention" class="fond-vert">
+      <h2>Besoin de nous, là, maintenant&nbsp;?</h2>
+      <p class="intro">On vient à plusieurs, on repart quand c'est fini.</p>
+      <form id="formulaire-intervention">
+        <label for="lieu">Où êtes-vous&nbsp;?</label>
+        <select id="lieu">
+          <option value="fraternite">La Fraternité</option>
+          <option value="romettes">Les Romettes</option>
+          <option value="skotchin">Le Skotch-In</option>
+          <option value="murat">Chez Murat</option>
+          <option value="chouchou">Chez Chou-chou</option>
+          <option value="cathedrale">Cathédrale</option>
+          <option value="albert">Place Albert</option>
+        </select>
+
+        <label for="besoin">C'est pour quoi&nbsp;?</label>
+        <select id="besoin">
+          <option value="retouche">Une petite retouche</option>
+          <option value="couche">Une deuxième couche</option>
+          <option value="avis">Un avis d'expert sur un mur</option>
+          <option value="soif">Un pinceau à humidifier</option>
+        </select>
+
+        <button class="bouton" type="submit">Appeler les peintres</button>
+      </form>
+      <div id="reponse" class="ticket" aria-live="polite" hidden></div>
+      <p class="note">Seuls le lieu et le besoin nous sont envoyés, puis effacés. Pas votre nom, ni votre position.</p>
+    </section>
+
+    <!-- ===== RÉALISATIONS ===== Dessins SVG : des formes décrites en texte, donc très légers. -->
+    <section id="realisations">
+      <h2>Nos réalisations</h2>
+      <p class="intro">Des chantiers dont nous sommes fiers, avec l'accord de notre avocat.</p>
+      <div class="galerie">
+
+        <figure>
+          <svg viewBox="0 0 300 190" role="img" aria-label="Une porte entièrement recouverte de peinture, poignée comprise">
+            <rect class="mur" width="300" height="190"/>
+            <rect class="mur bord" x="105" y="30" width="90" height="160"/>
+            <circle class="mur bord" cx="180" cy="112" r="6"/>
+            <path class="coulure" d="M105 60v36M195 80v50M140 30v22"/>
+          </svg>
+          <figcaption><strong>La porte peinte fermée.</strong> Définitivement. Le client était à l'intérieur, il nous écrit parfois.</figcaption>
+        </figure>
+
+        <figure>
+          <svg viewBox="0 0 300 190" role="img" aria-label="Un mur peint sauf une silhouette de chat">
+            <rect class="mur" width="300" height="190"/>
+            <path class="blanc" d="M118 160V104q0-14 10-22l-2-26 16 12h16l16-12-2 26q10 8 10 22v56z"/>
+            <path class="queue" d="M178 152q42 4 36-38"/>
+            <rect class="plancher" y="160" width="300" height="30"/>
+          </svg>
+          <figcaption><strong>Le mur au chat.</strong> Il ne voulait pas bouger. Nous avons respecté son choix.</figcaption>
+        </figure>
+
+        <figure>
+          <svg viewBox="0 0 300 190" role="img" aria-label="Un interrupteur minuscule entouré d'une énorme tache de peinture">
+            <rect class="creme" width="300" height="190"/>
+            <path class="mur" d="M40 50q60-50 110-24t96-6q36 40 10 78t-40 62q-50 18-92-4t-84-12q-26-48 0-94z"/>
+            <rect class="blanc bord" x="134" y="74" width="34" height="46" rx="4"/>
+            <rect class="mur bord" x="144" y="84" width="14" height="26" rx="2"/>
+          </svg>
+          <figcaption><strong>La petite retouche.</strong> Demande initiale&nbsp;: une trace de doigt près de l'interrupteur.</figcaption>
+        </figure>
+
+        <figure>
+          <svg viewBox="0 0 300 190" role="img" aria-label="Une ligne de peinture censée être droite, très ondulée">
+            <rect class="creme" width="300" height="190"/>
+            <path class="mur" d="M0 90q30-40 62-6t56-14 58 34 50-46 74 22v110H0z"/>
+            <path class="pointilles" d="M0 88h300"/>
+          </svg>
+          <figcaption><strong>La ligne droite.</strong> Au début, elle était bien raide. Puis il y a eu la fatigue, la bière et l'émotion.</figcaption>
+        </figure>
+
+      </div>
+    </section>
+
+    <!-- ===== ÉQUIPE =====
+         À COMPLÉTER : un bloc <li> par membre, à copier-coller.
+         SURNOMS UNIQUEMENT : pas de nom de famille ni de coordonnées, le dépôt sera public.
+         Exemple :
+         <li>
+           <span class="role">Peintre</span>
+           <h3>Surnom</h3>
+           <p>Trait de caractère ou blague.</p>
+         </li> -->
+    <section id="equipe">
+      <h2>Notre équipe</h2>
+      <p class="intro">Il y a ceux qui peignent, ceux qui tirent et ceux qui préfèrent regarder.</p>
+      <ul class="equipe">
+        <li>
+          <span class="role">Peintre</span>
+          <h3>Fiche en cours de séchage</h3>
+          <p>Merci de ne pas toucher.</p>
+        </li>
+        <li>
+          <span class="role role-tireur">Tireur</span>
+          <h3>Fiche en cours de séchage</h3>
+          <p>Quelqu'un a touché. On recommence.</p>
+        </li>
+      </ul>
+      <p class="appel"><a class="bouton lien-insta">Instagram&nbsp;: peinture fraîche, revenez bientôt</a></p>
+    </section>
+
+    <!-- ===== AVIS ===== Des personnages impossibles à confondre avec de vrais clients. -->
+    <section id="avis" class="fond-jaune">
+      <h2>Ils nous ont fait confiance</h2>
+      <p class="intro">Une seule fois, en général.</p>
+      <blockquote>
+        <p class="etoiles" role="img" aria-label="1 étoile sur 5">★☆☆☆☆</p>
+        <p>J'ai attrapé le patron par la cheville et je lui ai demandé quand il finirait ma cage d'escalier. Il a demandé pardon. L'escalier attend toujours.</p>
+        <cite>Une Haguète mécontente</cite>
+      </blockquote>
+      <blockquote>
+        <p class="etoiles" role="img" aria-label="2 étoiles sur 5">★★☆☆☆</p>
+        <p>On m'avait promis que ça durerait toute la nuit. En quatre minutes, c'était plié, et ils ont demandé un café.</p>
+        <cite>Mme Plinthe, au ras du sol</cite>
+      </blockquote>
+      <blockquote>
+        <p class="etoiles" role="img" aria-label="5 étoiles sur 5">★★★★★</p>
+        <p>Je n'ai rien vu, mais j'ai tout senti. Je recommande.</p>
+        <cite>Une taupe</cite>
+      </blockquote>
+      <blockquote>
+        <p class="etoiles" role="img" aria-label="3 étoiles sur 5">★★★☆☆</p>
+        <p>Ils montent, ils descendent, ils soufflent beaucoup. Et après, jamais un mot gentil.</p>
+        <cite>Une échelle</cite>
+      </blockquote>
+    </section>
+
+    <!-- ===== CONTACT ===== Aucune coordonnée, même fausse : elle pourrait appartenir à quelqu'un. -->
+    <section id="contact">
+      <h2>Nous contacter</h2>
+      <dl class="contact">
+        <dt>Par téléphone</dt>
+        <dd>Il vibre, mais personne ne décroche.</dd>
+        <dt>En personne</dt>
+        <dd>Criez «&nbsp;PEINTRE&nbsp;!&nbsp;» dans la rue. L'un de nous se retournera.</dd>
+        <dt>Nos bureaux</dt>
+        <dd>Au comptoir, le samedi du Cwarmê.</dd>
+        <dt>Horaires</dt>
+        <dd>Le samedi, on se donne à fond. Les autres jours, on récupère.</dd>
+      </dl>
+    </section>
+
+  </main>
+
+  <footer>
+    <img src="logo.svg#svgView(viewBox(215,185,1075,1110))" alt="" width="110" height="114">
+    <p>Tupeind-Oututir SRTL</p>
+  </footer>
+
+</body>
+</html>

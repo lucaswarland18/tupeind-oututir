@@ -1,0 +1,313 @@
+/*
+  style.css = l'APPARENCE.
+  Principe : sélecteur { propriété: valeur; }
+    h2       -> toutes les balises <h2>
+    .bouton  -> tout ce qui a class="bouton"
+    #devis   -> l'élément unique qui a id="devis"
+*/
+
+/* ----- Couleurs -----
+   Ce sont des variables : changer une valeur ici la change partout. */
+:root {
+  /* Les couleurs du drapeau de Malmedy */
+  --noir: #1a1a1a;
+  --jaune: #ffd100;
+  --vert: #00843d;
+  /* Les couleurs d'appoint */
+  --creme: #fffaf0;
+  --blanc: #ffffff;
+  --rouge: #b3261e;
+}
+
+/* ----- Bases ----- */
+
+/* La largeur d'un élément inclut ses marges intérieures : bien plus simple à calculer. */
+* { box-sizing: border-box; }
+
+/* .bouton impose un affichage : sans cette règle, « hidden » serait ignoré. */
+[hidden] { display: none !important; }
+
+/* Défilement doux, sauf si la personne a désactivé les animations sur son téléphone. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  background: var(--creme);
+  color: var(--noir);
+  /* Polices déjà présentes sur l'appareil : rien à télécharger. */
+  font: 1.0625rem/1.55 "Trebuchet MS", "Segoe UI", Roboto, sans-serif;
+}
+
+h1, h2, h3, .slogan {
+  font-family: Georgia, "Noto Serif", serif;
+  line-height: 1.2;
+}
+
+h2 {
+  margin: 0 0 .25rem;
+  color: var(--noir);
+  font-size: 1.75rem;
+}
+
+/* ::after ajoute un élément décoratif après le titre, sans toucher au HTML. */
+h2::after {
+  content: "";
+  display: block;
+  width: 200px;
+  height: 34px;
+  margin: .25rem 0 .5rem;
+  background: url("trait.svg") left center / contain no-repeat;
+}
+
+h3 { margin: 0 0 .25rem; font-size: 1.2rem; }
+p  { margin: 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+
+section { padding: 3rem 1.25rem; }
+
+/* Sur grand écran, on limite la largeur du contenu et on le centre. */
+section > * { max-width: 44rem; margin-inline: auto; }
+
+.intro { margin-bottom: 1.5rem; font-style: italic; }
+
+/* ----- Boutons ----- */
+.bouton {
+  display: inline-block;
+  padding: .85rem 1.5rem;
+  border: 2px solid var(--noir);
+  border-radius: 8px;
+  background: var(--jaune);
+  color: var(--noir);
+  font: inherit;
+  font-weight: bold;
+  text-decoration: none;
+  cursor: pointer;
+}
+.bouton:active { transform: translateY(2px); }
+.bouton-clair  { background: var(--blanc); }
+
+/* Contour bien visible quand on navigue au clavier. */
+:focus-visible { outline: 3px solid var(--rouge); outline-offset: 3px; }
+
+/* ----- Accueil ----- */
+.accueil {
+  /* flex en colonne : les éléments s'empilent, centrés. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1.25rem 3rem;
+  /* Noir en haut, jaune au milieu, vert en bas : le drapeau de Malmedy. */
+  border-top: 18px solid var(--noir);
+  border-bottom: 18px solid var(--vert);
+  background: var(--jaune);
+  color: var(--noir);
+  text-align: center;
+}
+.logo { display: block; width: 300px; max-width: 100%; height: auto; }
+
+/* clamp(min, idéal, max) : le titre s'adapte à la largeur de l'écran (vw). */
+h1 { margin: .75rem 0 0; font-size: clamp(1.9rem, 9vw, 3.5rem); }
+abbr { text-decoration: none; }
+
+.srtl   { font-size: .95rem; }
+.slogan { margin: 1.25rem 0 .5rem; font-size: 1.6rem; font-style: italic; }
+.metier { margin-bottom: 1.5rem; }
+.accueil .bouton { margin-top: .75rem; }
+.accueil .bouton:not(.bouton-clair) { background: var(--noir); color: var(--jaune); }
+
+/* ----- Services ----- */
+.services li {
+  /* La marge de gauche laisse la place au dessin. */
+  padding: 1rem 0 1rem 4.25rem;
+  background: url("pinceau.svg") left center / 56px no-repeat;
+  border-top: 2px dashed var(--vert);
+}
+
+/* Un service sur deux a un rouleau. */
+.services li:nth-child(even) { background-image: url("rouleau.svg"); }
+
+/* ----- Devis ----- */
+.fond-noir { background: var(--noir); color: var(--blanc); }
+.fond-noir h2 { color: var(--jaune); }
+
+form > label, legend {
+  display: block;
+  padding: 0;
+  margin-bottom: .35rem;
+  font-weight: bold;
+}
+
+select {
+  width: 100%;
+  margin-bottom: 1.25rem;
+  padding: .75rem;
+  border: 2px solid var(--jaune);
+  border-radius: 8px;
+  background: var(--blanc);
+  color: var(--noir);
+  font: inherit;   /* sous 16px, l'iPhone zoomerait au toucher */
+}
+
+fieldset { margin: 0 0 1.5rem; padding: 0; border: 0; }
+
+/* grid : deux colonnes de même largeur (1fr = une part de l'espace). */
+.choix { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.choix label {
+  padding: .85rem;
+  border: 2px solid var(--jaune);
+  border-radius: 8px;
+  cursor: pointer;
+}
+/* :has() = « le label qui contient un bouton coché ». */
+.choix label:has(:checked) { background: var(--jaune); color: var(--noir); font-weight: bold; }
+
+form .bouton { width: 100%; }
+.fond-noir .bouton { border-color: var(--jaune); }
+
+/* Le résultat ressemble à un ticket de caisse. */
+.ticket {
+  overflow: hidden;   /* le tampon arrive en très grand : on coupe ce qui dépasse */
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  background: var(--blanc);
+  color: var(--noir);
+  font-family: "Courier New", monospace;
+}
+.ticket h3 { margin-bottom: .75rem; text-align: center; }
+.ticket .ligne {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .4rem 0;
+  border-bottom: 1px dashed var(--noir);
+}
+.ticket .ligne span:last-child { text-align: right; }
+/* Le prix reste sur une seule ligne, sauf le total qui est plus long. */
+.ticket .ligne:not(.total) span:last-child { white-space: nowrap; }
+.ticket .total { border: 0; font-size: 1.15rem; font-weight: bold; }
+.ticket .remarque { margin-top: .75rem; }
+
+.note { margin-top: 1.25rem; font-size: .95rem; }
+
+/* ----- Demande d'intervention ----- */
+.fond-vert { background: var(--vert); color: var(--blanc); }
+.fond-vert h2 { color: var(--blanc); }
+#reponse { text-align: center; }
+
+/* ----- Réalisations ----- */
+
+/* Autant de colonnes d'au moins 16rem que possible : 1 sur téléphone, 2 sur PC. */
+.galerie {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+}
+figure { margin: 0; }
+figure svg { display: block; width: 100%; height: auto; border: 6px solid var(--blanc); outline: 1px solid var(--noir); }
+figcaption { margin-top: .6rem; }
+
+/* Couleurs des dessins SVG : fill = remplissage, stroke = contour. */
+.mur       { fill: var(--vert); }
+.blanc     { fill: var(--blanc); }
+.creme     { fill: var(--creme); }
+.plancher  { fill: #a8733f; }
+.bord      { stroke: var(--noir); stroke-width: 2; }
+.coulure   { fill: none; stroke: var(--noir); stroke-width: 4; stroke-linecap: round; opacity: .5; }
+.queue     { fill: none; stroke: var(--blanc); stroke-width: 12; stroke-linecap: round; }
+.pointilles { fill: none; stroke: var(--noir); stroke-width: 3; stroke-dasharray: 10 8; }
+
+/* ----- Équipe ----- */
+#equipe { padding-top: 0; }
+.equipe {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+.equipe li { padding: 1.25rem; border: 2px solid var(--noir); background: var(--blanc); }
+.role {
+  display: inline-block;
+  margin-bottom: .6rem;
+  padding: .15rem .7rem;
+  background: var(--noir);
+  color: var(--blanc);
+  font-size: .9rem;
+}
+.role-tireur { background: var(--rouge); }
+
+/* ----- Avis ----- */
+.fond-jaune { background: var(--jaune); }
+blockquote { margin-block: 0 1rem; padding: 1.25rem; background: var(--blanc); }
+.etoiles { color: var(--rouge); font-size: 1.3rem; }
+cite { display: block; margin-top: .5rem; font-weight: bold; font-style: normal; }
+
+/* ----- Contact et bas de page ----- */
+.contact { margin-block: 1rem 0; }
+dt { color: var(--noir); font-weight: bold; }
+dd { margin: 0 0 1rem; }
+
+footer {
+  padding: 1.75rem 1.25rem;
+  background: var(--jaune);
+  color: var(--noir);
+  text-align: center;
+}
+
+/* ----- Bouton Instagram -----
+   Sans adresse (pas de href), il a l'air inactif. */
+.appel { margin-top: 1.5rem; }
+.lien-insta:not([href]) { border: 2px dashed currentColor; background: transparent; color: inherit; cursor: default; }
+
+/* ----- Tir de peinture ----- */
+.gachette { padding: 0; border: 0; background: none; cursor: crosshair; touch-action: manipulation; }
+
+/* L'animation se joue quand script.js ajoute la classe « tir » au bouton. */
+.tir .logo { animation: encaisser .5s .2s ease-out; }
+@keyframes encaisser {
+  20% { transform: translate(10px, -8px) rotate(14deg); }
+  55% { transform: rotate(-6deg); }
+}
+.avertissement { min-height: 1.6em; font-size: .95rem; }
+
+/* La tache flotte au-dessus de la page (fixed) sans bloquer les clics (pointer-events). */
+.tache {
+  position: fixed;
+  z-index: 10;
+  width: 220px;
+  height: 260px;
+  margin: -110px 0 0 -110px;
+  pointer-events: none;
+  animation: eclabousser 2.4s ease-out forwards;
+}
+@keyframes eclabousser {
+  0%   { transform: scale(.1); }
+  8%   { transform: scale(1.1); }
+  12%  { transform: scale(1); opacity: 1; }
+  60%  { opacity: 1; }
+  100% { transform: translateY(50px); opacity: 0; }
+}
+
+/* ----- Tampon et partage du devis ----- */
+.tampon {
+  width: fit-content;
+  margin: 1.25rem auto;
+  padding: .4rem .8rem;
+  border: 4px double var(--rouge);
+  color: var(--rouge);
+  font-size: 1.2rem;
+  font-weight: bold;
+  text-align: center;
+  transform: rotate(-6deg);
+  animation: tamponner .35s ease-in;
+}
+@keyframes tamponner {
+  from { transform: rotate(-6deg) scale(3); opacity: 0; }
+}
+.ticket .bouton { width: 100%; margin-top: 1rem; border-color: var(--noir); font-family: "Trebuchet MS", "Segoe UI", Roboto, sans-serif; }
+.bouton:disabled { opacity: .6; cursor: wait; }
+
+/* Pas de mouvement pour les personnes qui les ont désactivés sur leur téléphone. */
+@media (prefers-reduced-motion: reduce) {
+  .tache, .tampon, .tir .logo { animation: none; }
+}
