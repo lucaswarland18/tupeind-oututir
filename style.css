@@ -139,7 +139,7 @@ form > label, legend {
   font-weight: bold;
 }
 
-select {
+select, input[type="text"] {
   width: 100%;
   margin-bottom: 1.25rem;
   padding: .75rem;

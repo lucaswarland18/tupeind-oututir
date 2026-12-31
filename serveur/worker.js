@@ -26,7 +26,8 @@ const BESOINS = {
 };
 
 const MINUTE = 60 * 1000;
-const DELAI = 10 * MINUTE;   // sans réponse après ce délai, la demande est refusée
+const DELAI = 10 * MINUTE;   // sans « J'arrive » après ce délai, la demande est refusée
+const FENETRE = 30 * MINUTE; // une fois acceptée, les autres peuvent encore répondre jusque-là
 const MAX_DEMANDES = 8;      // maximum de demandes par tranche de 10 minutes, tous visiteurs confondus
 
 // ----- Point d'entrée : appelé à chaque requête reçue -----
@@ -57,8 +58,8 @@ export default {
 // ----- Côté visiteurs -----
 
 async function creerDemande(requete, env) {
-  const { lieu, besoin } = (await requete.json().catch(() => null)) || {};
-  // On n'accepte que les valeurs de nos listes : impossible d'envoyer un texte libre au groupe.
+  const { lieu, besoin, nom } = (await requete.json().catch(() => null)) || {};
+  // Pour le lieu et le besoin, on n'accepte que les valeurs de nos listes.
   if (!Object.hasOwn(LIEUX, lieu) || !Object.hasOwn(BESOINS, besoin)) return [{ erreur: "invalide" }, 400];
 
   const pause = await env.DB.prepare("SELECT valeur FROM reglages WHERE cle = 'pause'").first();
@@ -67,20 +68,20 @@ async function creerDemande(requete, env) {
   const maintenant = Date.now();
   // Ménage : on ne garde rien plus de 24 heures.
   const hier = maintenant - 24 * 60 * MINUTE;
-  await env.DB.prepare("DELETE FROM refus WHERE demande IN (SELECT id FROM demandes WHERE creee < ?)").bind(hier).run();
+  await env.DB.prepare("DELETE FROM reponses WHERE demande IN (SELECT id FROM demandes WHERE creee < ?)").bind(hier).run();
   await env.DB.prepare("DELETE FROM demandes WHERE creee < ?").bind(hier).run();
 
   const recentes = await env.DB.prepare("SELECT COUNT(*) AS n FROM demandes WHERE creee > ?").bind(maintenant - DELAI).first();
   if (recentes.n >= MAX_DEMANDES) return [{ erreur: "trop" }, 429];
 
   // Les « ? » sont remplacés par bind() : cela évite les injections SQL.
-  const demande = { id: crypto.randomUUID(), lieu, besoin };
-  await env.DB.prepare("INSERT INTO demandes (id, lieu, besoin, etat, creee) VALUES (?, ?, ?, 'attente', ?)")
-    .bind(demande.id, lieu, besoin, maintenant).run();
+  const demande = { id: crypto.randomUUID(), lieu, besoin, nom: nettoyerNom(nom) };
+  await env.DB.prepare("INSERT INTO demandes (id, lieu, besoin, nom, etat, creee) VALUES (?, ?, ?, ?, 'attente', ?)")
+    .bind(demande.id, lieu, besoin, demande.nom, maintenant).run();
 
   const envoi = await telegram(env, "sendMessage", {
     chat_id: env.CHAT_ID,
-    text: texteDemande(demande),
+    text: texteDemande(demande, []),
     reply_markup: boutons(demande.id),
   });
   if (!envoi.ok) {
@@ -94,7 +95,17 @@ async function creerDemande(requete, env) {
 async function lireDemande(requete, env) {
   const demande = await chercher(env, new URL(requete.url).searchParams.get("id") || "");
   if (!demande) return [{ erreur: "inconnu" }, 404];
-  return [{ etat: demande.etat }];
+  // Le site reçoit le nombre de peintres en route, jamais leurs prénoms.
+  const reponses = await lireReponses(env, demande.id);
+  return [{ etat: demande.etat, nombre: reponses.filter((r) => r.choix === "oui").length }];
+}
+
+// Seul texte libre du site : on ne garde que lettres, chiffres, espaces, tirets et
+// apostrophes, 20 caractères au maximum. Donc pas de lien ni de @mention dans le groupe.
+function nettoyerNom(nom) {
+  if (typeof nom !== "string") return "";
+  const propre = nom.normalize("NFC").replace(/[^\p{L}\p{M}\p{N} '’-]/gu, " ").replace(/\s+/g, " ").trim();
+  return [...propre].slice(0, 20).join("").trim();
 }
 
 // ----- Côté équipe -----
@@ -135,61 +146,84 @@ async function traiterBouton(clic, env) {
   // La petite bulle affichée à la personne qui vient de toucher le bouton.
   const bulle = (text) => telegram(env, "answerCallbackQuery", { callback_query_id: clic.id, text });
 
-  if (!demande || demande.etat !== "attente") return bulle("Trop tard, cette demande est close.");
+  const trop_vieux = !demande || Date.now() - demande.creee > FENETRE;
+  if (trop_vieux || demande.etat === "refusee") return bulle("Trop tard, cette demande est close.");
 
-  if (choix === "oui") {
-    if (!(await cloturer(env, demande, "acceptee", `✅ ${clic.from.first_name} arrive !`))) return bulle("Trop tard !");
-    return bulle("C'est noté, en route !");
-  }
+  // Une seule réponse par personne : appuyer sur l'autre bouton la remplace.
+  await env.DB.prepare("INSERT OR REPLACE INTO reponses (demande, membre, prenom, choix) VALUES (?, ?, ?, ?)")
+    .bind(id, clic.from.id, clic.from.first_name.slice(0, 30), choix === "oui" ? "oui" : "non").run();
 
-  await env.DB.prepare("INSERT OR REPLACE INTO refus (demande, membre) VALUES (?, ?)").bind(id, clic.from.id).run();
-  const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM refus WHERE demande = ?").bind(id).first();
   // Nombre de personnes dans le groupe, sans compter le robot.
   const groupe = await telegram(env, "getChatMemberCount", { chat_id: env.CHAT_ID });
-  const membres = groupe.ok ? groupe.result - 1 : Infinity;
+  const membres = groupe.ok ? groupe.result - 1 : 1000;
 
-  if (n >= membres) {
-    await cloturer(env, demande, "refusee", "❌ Refusé à l'unanimité.");
-  } else {
+  // Tout est recalculé en une seule instruction SQL, donc deux clics simultanés ne se gênent pas :
+  // au moins un « oui » = acceptée ; que des « non » de tout le monde = refusée ; sinon, on attend.
+  await env.DB.prepare(`UPDATE demandes SET etat = CASE
+      WHEN EXISTS (SELECT 1 FROM reponses WHERE demande = ?1 AND choix = 'oui') THEN 'acceptee'
+      WHEN (SELECT COUNT(*) FROM reponses WHERE demande = ?1) >= ?2 THEN 'refusee'
+      ELSE 'attente' END
+    WHERE id = ?1 AND etat <> 'refusee'`).bind(id, membres).run();
+
+  await Promise.all([
+    bulle(choix === "oui" ? "C'est noté, en route !" : "Refus enregistré."),
+    actualiserMessage(env, id),
+  ]);
+}
+
+// Réécrit le message du groupe avec la liste des réponses. Si quelqu'un a répondu
+// pendant l'envoi, on recommence pour ne pas afficher une liste périmée.
+async function actualiserMessage(env, id) {
+  let affiche = null;
+  for (let essai = 0; essai < 3; essai++) {
+    const demande = await env.DB.prepare("SELECT * FROM demandes WHERE id = ?").bind(id).first();
+    const texte = texteDemande(demande, await lireReponses(env, id));
+    if (texte === affiche) return;
     await telegram(env, "editMessageText", {
       chat_id: env.CHAT_ID,
       message_id: demande.message,
-      text: `${texteDemande(demande)}\n\n❌ Refus : ${n}${groupe.ok ? ` sur ${membres}` : ""}`,
-      reply_markup: boutons(id),
+      text: texte,
+      // Une demande refusée est close : sans reply_markup, les boutons disparaissent.
+      ...(demande.etat === "refusee" ? {} : { reply_markup: boutons(id) }),
     });
+    affiche = texte;
   }
-  return bulle("Refus enregistré.");
 }
 
 // ----- Fonctions communes -----
 
-// Lit une demande et la refuse si le délai est dépassé.
+// Lit une demande et la refuse si personne n'est venu à temps.
 async function chercher(env, id) {
-  const demande = await env.DB.prepare("SELECT * FROM demandes WHERE id = ?").bind(id).first();
-  if (demande?.etat === "attente" && Date.now() - demande.creee > DELAI) {
-    await cloturer(env, demande, "refusee", "⌛ Personne n'a répondu à temps.");
-    return env.DB.prepare("SELECT * FROM demandes WHERE id = ?").bind(id).first();
-  }
-  return demande;
+  const lire = () => env.DB.prepare("SELECT * FROM demandes WHERE id = ?").bind(id).first();
+  const demande = await lire();
+  if (demande?.etat !== "attente" || Date.now() - demande.creee <= DELAI) return demande;
+
+  // « AND etat = 'attente' » : si quelqu'un accepte à la même seconde, c'est lui qui gagne.
+  const { meta } = await env.DB.prepare("UPDATE demandes SET etat = 'refusee' WHERE id = ? AND etat = 'attente'").bind(id).run();
+  if (meta.changes > 0) await actualiserMessage(env, id);
+  return lire();
 }
 
-// Termine une demande. « AND etat = 'attente' » garantit qu'une seule personne gagne
-// si deux membres appuient en même temps. Renvoie true si c'est bien nous qui l'avons close.
-async function cloturer(env, demande, etat, conclusion) {
-  const { meta } = await env.DB.prepare("UPDATE demandes SET etat = ? WHERE id = ? AND etat = 'attente'")
-    .bind(etat, demande.id).run();
-  if (meta.changes === 0) return false;
-  // Sans reply_markup, les boutons disparaissent du message.
-  await telegram(env, "editMessageText", {
-    chat_id: env.CHAT_ID,
-    message_id: demande.message,
-    text: `${texteDemande(demande)}\n\n${conclusion}`,
-  });
-  return true;
+async function lireReponses(env, id) {
+  const { results } = await env.DB.prepare("SELECT prenom, choix FROM reponses WHERE demande = ? ORDER BY rowid").bind(id).all();
+  return results;
 }
 
-function texteDemande({ lieu, besoin }) {
-  return `🎨 Nouvelle demande\nLieu : ${LIEUX[lieu]}\nBesoin : ${BESOINS[besoin]}`;
+function texteDemande({ lieu, besoin, nom, etat }, reponses) {
+  const prenoms = (choix) => reponses.filter((r) => r.choix === choix).map((r) => r.prenom);
+  const oui = prenoms("oui");
+  const non = prenoms("non");
+  const lignes = [
+    "🎨 Nouvelle demande",
+    `De : ${nom || "quelqu'un de mystérieux"}`,
+    `Lieu : ${LIEUX[lieu]}`,
+    `Besoin : ${BESOINS[besoin]}`,
+  ];
+  if (oui.length || non.length || etat === "refusee") lignes.push("");
+  if (oui.length) lignes.push(`✅ Arrivent (${oui.length}) : ${oui.join(", ")}`);
+  if (non.length) lignes.push(`❌ Refusent (${non.length}) : ${non.join(", ")}`);
+  if (etat === "refusee") lignes.push("🚫 Demande close, personne n'y va.");
+  return lignes.join("\n");
 }
 
 function boutons(id) {

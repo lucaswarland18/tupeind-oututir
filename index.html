@@ -146,11 +146,14 @@
 
     <!-- ===== INTERVENTION =====
          Le visiteur appelle l'équipe dans un lieu public de Malmedy.
-         Uniquement des listes : personne ne peut écrire de texte libre. -->
+         Le nom est le seul texte libre : le serveur le nettoie et le limite à 20 caractères. -->
     <section id="intervention" class="fond-vert">
       <h2>Besoin de nous, là, maintenant&nbsp;?</h2>
       <p class="intro">On vient à plusieurs, on repart quand c'est fini.</p>
       <form id="formulaire-intervention">
+        <label for="nom">C'est de la part de qui&nbsp;? (facultatif)</label>
+        <input type="text" id="nom" maxlength="20" placeholder="Prénom ou surnom" autocomplete="off">
+
         <label for="lieu">Où êtes-vous&nbsp;?</label>
         <select id="lieu">
           <option value="fraternite">La Fraternité</option>
@@ -173,7 +176,7 @@
         <button class="bouton" type="submit">Appeler les peintres</button>
       </form>
       <div id="reponse" class="ticket" aria-live="polite" hidden></div>
-      <p class="note">Seuls le lieu et le besoin nous sont envoyés, puis effacés. Pas votre nom, ni votre position.</p>
+      <p class="note">Votre demande est envoyée à l'équipe sur Telegram. Un surnom suffit, et nous ne voyons pas votre position.</p>
     </section>
 
     <!-- ===== RÉALISATIONS ===== Dessins SVG : des formes décrites en texte, donc très légers. -->

@@ -1,6 +1,6 @@
 // script.js = le COMPORTEMENT : le devis, le tir de peinture et les demandes en direct.
 // Le devis se calcule dans le navigateur, sans rien envoyer.
-// Seule la demande d'intervention envoie le lieu et le besoin à notre serveur.
+// Seule la demande d'intervention envoie le nom, le lieu et le besoin à notre serveur.
 //
 // Repères si tu viens de Python :
 //   const x = 3;             ->  x = 3 (et on ne pourra pas réaffecter x)
@@ -244,7 +244,7 @@ async function afficherDevis(evenement) {
 formulaire.addEventListener("submit", afficherDevis);
 
 // ----- Demande d'intervention -----
-// Le site envoie le lieu et le besoin au serveur (serveur/worker.js), qui prévient
+// Le site envoie le nom, le lieu et le besoin au serveur (serveur/worker.js), qui prévient
 // le groupe Telegram. Ensuite, on redemande la réponse toutes les 5 secondes.
 
 const ACCEPTES = [
@@ -276,61 +276,79 @@ function afficherReponse(tampon, texte) {
 }
 
 // Envoie la demande et renvoie son numéro. En cas de souci, « throw » = raise en Python.
-async function envoyerDemande(lieu, besoin) {
+async function envoyerDemande(nom, lieu, besoin) {
   const retour = await fetch(`${SERVEUR}/demande`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lieu, besoin }),
+    body: JSON.stringify({ nom, lieu, besoin }),
   });
   const donnees = await retour.json();
   if (!donnees.id) throw new Error(donnees.erreur);
   return donnees.id;
 }
 
-// Attend la décision de l'équipe : "acceptee" ou "refusee".
-async function attendreDecision(id) {
-  const fin = Date.now() + 11 * 60 * 1000; // le serveur tranche à 10 minutes, on garde une marge
-  while (Date.now() < fin) {
-    await attendre(5000);
-    try {
-      const donnees = await (await fetch(`${SERVEUR}/demande?id=${id}`)).json();
-      if (donnees.etat && donnees.etat !== "attente") return donnees.etat;
-      if (donnees.erreur === "inconnu") return "refusee";
-    } catch {
-      // Réseau coupé un instant : on réessaie au tour suivant.
-    }
+// Demande au serveur où en est l'équipe. Renvoie null si le réseau est coupé un instant.
+async function lireDecision(id) {
+  await attendre(SERVEUR ? 5000 : 3000);
+  if (!SERVEUR) return { etat: Math.random() < 0.6 ? "acceptee" : "refusee", nombre: 2 };
+  try {
+    const donnees = await (await fetch(`${SERVEUR}/demande?id=${id}`)).json();
+    if (donnees.erreur === "inconnu") return { etat: "refusee" };
+    return donnees.etat ? donnees : null;
+  } catch {
+    return null;
   }
-  return "refusee";
 }
 
-// sessionStorage garde la demande en cours dans l'onglet : si la page se recharge,
-// le visiteur retrouve sa réponse. Tout s'efface à la fermeture de l'onglet.
-async function suivreDemande({ id, lieu }) {
+const ATTENTE = "On réveille l'équipe... Elle a dix minutes pour répondre, gardez cette page ouverte.";
+let demandeSuivie = null; // le numéro de la demande affichée à l'écran
+
+// Suit une demande et met l'écran à jour quand un peintre de plus arrive.
+// sessionStorage garde la demande dans l'onglet : si la page se recharge, le visiteur
+// retrouve sa réponse. Tout s'efface à la fermeture de l'onglet.
+async function suivreDemande({ id, lieu, debut }) {
   const bouton = formulaireIntervention.querySelector("button");
+  const phrase = auHasard(ACCEPTES) + lieu + ".";
+  const fin = debut + 11 * 60 * 1000; // le serveur tranche à 10 minutes, on garde une marge
+  let affiche = "attente";
+  demandeSuivie = id;
   bouton.disabled = true;
-  afficherReponse("", "On réveille l'équipe... Elle a dix minutes pour répondre, gardez cette page ouverte.");
-  let etat;
-  if (SERVEUR) {
-    etat = await attendreDecision(id);
-  } else {
-    await attendre(3000);
-    etat = Math.random() < 0.6 ? "acceptee" : "refusee";
+  afficherReponse("", ATTENTE);
+
+  while (affiche !== "refusee" && Date.now() < fin) {
+    const decision = await lireDecision(id);
+    if (demandeSuivie !== id) return; // une nouvelle demande a remplacé celle-ci
+    if (!decision) continue;
+
+    // On ne touche à l'écran que si quelque chose a changé.
+    const nouveau = decision.etat === "acceptee" ? `acceptee ${decision.nombre}` : decision.etat;
+    if (nouveau === affiche) continue;
+    affiche = nouveau;
+    bouton.disabled = decision.etat === "attente";
+    if (decision.etat === "acceptee") {
+      const n = decision.nombre;
+      const equipe = n ? ` ${n} peintre${n > 1 ? "s" : ""} en route pour l'instant.` : "";
+      afficherReponse("ON ARRIVE", phrase + equipe);
+    } else if (decision.etat === "attente") {
+      afficherReponse("", "Fausse alerte, il s'est rassis. On cherche quelqu'un d'autre...");
+    }
+    if (!SERVEUR) break;
   }
+  if (!affiche.startsWith("acceptee")) afficherReponse("REFUSÉ", auHasard(REFUS));
   sessionStorage.removeItem("demande");
-  if (etat === "acceptee") afficherReponse("ON ARRIVE", `${auHasard(ACCEPTES)}${lieu}.`);
-  else afficherReponse("REFUSÉ", auHasard(REFUS));
   bouton.disabled = false;
 }
 
 formulaireIntervention.addEventListener("submit", async (evenement) => {
   evenement.preventDefault();
-  const { lieu, besoin } = formulaireIntervention.elements;
+  const { nom, lieu, besoin } = formulaireIntervention.elements;
   const bouton = formulaireIntervention.querySelector("button");
   bouton.disabled = true;
   try {
     const demande = {
-      id: SERVEUR ? await envoyerDemande(lieu.value, besoin.value) : "demo",
+      id: SERVEUR ? await envoyerDemande(nom.value, lieu.value, besoin.value) : `demo ${Date.now()}`,
       lieu: lieu.selectedOptions[0].textContent, // le texte affiché, par exemple « Chez Murat »
+      debut: Date.now(),
     };
     if (SERVEUR) sessionStorage.setItem("demande", JSON.stringify(demande));
     await suivreDemande(demande);
